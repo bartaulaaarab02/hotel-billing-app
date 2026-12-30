@@ -171,6 +171,8 @@
     .estimate strong { color: #244b35; font-family: Georgia, serif; font-size: 19px; font-weight: 500; }
     .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
     .secondary-btn { min-height: 37px; padding: 0 13px; border: 1px solid var(--line); border-radius: 7px; color: #59645c; background: white; font-size: 11px; font-weight: 600; }
+    .danger-btn { border-color: #f0d7d4; color: #a84542; }
+    .danger-btn:hover { background: #fae9e7; }
     .detail-body { padding: 20px 23px 23px; }
     .detail-total { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding: 15px; border-radius: 8px; background: #f4f7f3; }
     .detail-total span { color: var(--muted); font-size: 11px; }
@@ -484,6 +486,7 @@
             <div><div class="detail-label">Due date</div><div class="detail-value">${formatDate(activeInvoice.due)}</div></div>
           </div>
           <div class="detail-actions">
+            <button type="button" class="secondary-btn danger-btn" id="deleteInvoice">Delete invoice</button>
             <button type="button" class="secondary-btn" id="printInvoice">Print invoice</button>
             ${activeInvoice.status === "paid" ? "" : '<button type="button" class="primary-btn" id="markPaid">Mark as paid</button>'}
           </div>`;
@@ -540,6 +543,15 @@
       });
       document.getElementById("detailBody").addEventListener("click", (event) => {
         if (event.target.closest("#printInvoice")) window.print();
+        if (event.target.closest("#deleteInvoice") && activeInvoice) {
+          const invoiceId = activeInvoice.id;
+          if (!window.confirm(`Delete ${invoiceId} and its guest details? This cannot be undone.`)) return;
+          invoices = invoices.filter((invoice) => invoice.id !== invoiceId);
+          persistAndRender();
+          document.getElementById("detailDialog").close();
+          activeInvoice = null;
+          showToast("Invoice and guest details deleted.");
+        }
         if (event.target.closest("#markPaid") && activeInvoice) {
           activeInvoice.status = "paid";
           persistAndRender();
