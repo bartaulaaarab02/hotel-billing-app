@@ -247,7 +247,7 @@
           <h1 id="pageTitle">Good morning, Aarab</h1>
         </div>
         <div class="top-actions">
-          <span class="date-label">The Willow House&nbsp; · &nbsp;Property #WH-01</span>
+          <span class="date-label">The Aarab House&nbsp; · &nbsp;Property #WH-01</span>
           <button class="icon-btn" type="button" aria-label="Notifications" id="notificationsButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
           <button class="primary-btn" id="newInvoiceButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
         </div>
@@ -354,14 +354,14 @@
         return date.toISOString().slice(0, 10);
       };
       const defaults = [
-        { id: "INV-240618", guest: "Olivia Bennett", email: "olivia.b@example.com", room: "201", issue: dateOffset(-2), due: dateOffset(5), amount: 642.40, status: "pending", checkIn: dateOffset(3), checkOut: dateOffset(6) },
-        { id: "INV-240617", guest: "Ethan Parker", email: "ethan.parker@email.com", room: "104", issue: dateOffset(-3), due: dateOffset(4), amount: 389.00, status: "paid", checkIn: dateOffset(-4), checkOut: dateOffset(-2) },
-        { id: "INV-240616", guest: "Sophia Chen", email: "s.chen@email.com", room: "302", issue: dateOffset(-5), due: dateOffset(-1), amount: 1248.50, status: "overdue", checkIn: dateOffset(-8), checkOut: dateOffset(-4) },
-        { id: "INV-240615", guest: "Noah Williams", email: "noah.w@email.com", room: "108", issue: dateOffset(-7), due: dateOffset(1), amount: 275.00, status: "pending", checkIn: dateOffset(1), checkOut: dateOffset(2) },
-        { id: "INV-240614", guest: "Amelia Foster", email: "amelia.f@email.com", room: "205", issue: dateOffset(-9), due: dateOffset(-2), amount: 817.25, status: "paid", checkIn: dateOffset(-13), checkOut: dateOffset(-10) },
-        { id: "INV-240613", guest: "Lucas Martin", email: "lucas.m@email.com", room: "110", issue: dateOffset(-11), due: dateOffset(-4), amount: 456.00, status: "overdue", checkIn: dateOffset(-15), checkOut: dateOffset(-12) },
-        { id: "INV-240612", guest: "Mia Thompson", email: "mia.t@email.com", room: "203", issue: dateOffset(-13), due: dateOffset(-6), amount: 530.75, status: "paid", checkIn: dateOffset(-18), checkOut: dateOffset(-15) },
-        { id: "INV-240611", guest: "James Rivera", email: "jrivera@email.com", room: "301", issue: dateOffset(-15), due: dateOffset(-8), amount: 1045.00, status: "pending", checkIn: dateOffset(-1), checkOut: dateOffset(3) }
+        { id: "INV-240618", guest: "Subigya Aryal", email: "subigya@gmail.com", room: "201", issue: dateOffset(-2), due: dateOffset(5), amount: 642.40, status: "pending", checkIn: dateOffset(3), checkOut: dateOffset(6) },
+        { id: "INV-240617", guest: "Nirviik Bartaula", email: "nirviik.@gmail.com", room: "104", issue: dateOffset(-3), due: dateOffset(4), amount: 389.00, status: "paid", checkIn: dateOffset(-4), checkOut: dateOffset(-2) },
+        { id: "INV-240616", guest: "Slok Uprety", email: "teamraj@gmail.com", room: "302", issue: dateOffset(-5), due: dateOffset(-1), amount: 1248.50, status: "overdue", checkIn: dateOffset(-8), checkOut: dateOffset(-4) },
+        { id: "INV-240615", guest: "Naran Gopal", email: "naranrockstar@gmail.com", room: "108", issue: dateOffset(-7), due: dateOffset(1), amount: 275.00, status: "pending", checkIn: dateOffset(1), checkOut: dateOffset(2) },
+        { id: "INV-240614", guest: "Arjun Reddy", email: "arjun@gmail.com", room: "205", issue: dateOffset(-9), due: dateOffset(-2), amount: 817.25, status: "paid", checkIn: dateOffset(-13), checkOut: dateOffset(-10) },
+        { id: "INV-240613", guest: "Laure Khan", email: "laure.m@email.com", room: "110", issue: dateOffset(-11), due: dateOffset(-4), amount: 456.00, status: "overdue", checkIn: dateOffset(-15), checkOut: dateOffset(-12) },
+        { id: "INV-240612", guest: "Lil jhol", email: "dumdum@gmail.com", room: "203", issue: dateOffset(-13), due: dateOffset(-6), amount: 530.75, status: "paid", checkIn: dateOffset(-18), checkOut: dateOffset(-15) },
+        { id: "INV-240611", guest: "Jamesy Pandit", email: "dadaaailechillmaxa@gmail.com", room: "301", issue: dateOffset(-15), due: dateOffset(-8), amount: 1045.00, status: "pending", checkIn: dateOffset(-1), checkOut: dateOffset(3) }
       ];
       const money = (value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
       const formatDate = (value) => new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -569,7 +569,7 @@
       });
       document.getElementById("roomsNav").addEventListener("click", () => showToast("Room availability is shown in today's occupancy."));
       document.getElementById("guestsNav").addEventListener("click", () => { document.getElementById("searchInput").focus(); showToast("Search invoices by guest name or email."); });
-      document.getElementById("helpButton").addEventListener("click", () => showToast("Contact support@staywell.example for help."));
+      document.getElementById("helpButton").addEventListener("click", () => showToast("Contact aztec2419@gmail.com for help."));
       document.getElementById("notificationsButton").addEventListener("click", () => showToast("You're all caught up."));
       document.getElementById("periodSelect").addEventListener("change", (event) => showToast(`Revenue view: ${event.target.value}`));
       document.querySelectorAll(".nav button").forEach((button) => button.addEventListener("click", () => {
