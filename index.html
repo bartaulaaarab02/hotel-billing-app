@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f6f2">
-  <title>Staywell — Hotel billing</title>
+  <title>Staywell — Hotel billing & guest management</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -217,10 +218,55 @@
       .metric-top { font-size: 10px; }
       .metric-caption { font-size: 9px; }
     }
+
+    .auth-screen { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: #f5f6f2; }
+    .auth-card { width: min(420px, 100%); padding: 28px; border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 18px 55px #17352a18; }
+    .auth-card h2 { margin: 0 0 7px; font: 500 27px Georgia,serif; }
+    .auth-card p { margin: 0 0 20px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .auth-card .field { margin-bottom: 13px; }
+    .auth-card .field input { height: 42px; }
+    .auth-actions { display: grid; gap: 8px; margin-top: 18px; }
+    .auth-actions button { width: 100%; }
+    .auth-error { min-height: 18px; margin-top: 10px; color: var(--red); font-size: 11px; }
+    .account-actions { display:flex; align-items:center; gap:8px; }
+    .account-actions .secondary-btn { min-height: 34px; }
+    .guest-panel { display:none; margin-top:20px; overflow:hidden; }
+    .guest-panel.visible { display:block; }
+    .guest-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 19px; }
+    .guest-table-wrap { overflow-x:auto; }
+    .guest-form textarea { width:100%; min-height:75px; padding:9px; border:1px solid #dfe5df; border-radius:6px; font:inherit; font-size:11px; }
+    .guest-actions { display:flex; gap:6px; }
+    .small-action { padding:5px 8px; border:1px solid var(--line); border-radius:5px; background:#fff; color:#536057; font-size:10px; }
+    .small-action.delete { color:#a84542; }
+    .setup-note { padding:11px 13px; margin:0 0 15px; border-radius:7px; color:#79521e; background:#fbf1e4; font-size:11px; line-height:1.5; }
+    @media(max-width:760px){ .guest-toolbar{align-items:flex-start; flex-direction:column;} }
+
   </style>
 </head>
 <body>
-  <div class="app">
+
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-card">
+      <div class="brand" style="padding:0 0 18px;color:#17352a">
+        <div class="brand-mark"><strong>✦</strong></div>
+        <div class="brand-name">Staywell<span style="color:#78827b">Hospitality</span></div>
+      </div>
+      <h2 id="authHeading">Sign in to Staywell</h2>
+      <p id="authDescription">Use your manager account to securely access your hotel's invoices and guest records.</p>
+      <form id="authForm">
+        <div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" required placeholder="manager@example.com"></div>
+        <div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></div>
+        <div class="auth-actions">
+          <button class="primary-btn" type="submit" id="authSubmit">Sign in</button>
+          <button class="secondary-btn" type="button" id="toggleAuthMode">Create a manager account</button>
+        </div>
+        <div class="auth-error" id="authError" role="alert"></div>
+      </form>
+      <p style="margin:15px 0 0;font-size:10px">Your records are stored in your own Supabase database, not in GitHub or this browser alone.</p>
+    </div>
+  </section>
+
+  <div class="app" id="mainApp" style="display:none">
     <aside class="sidebar" aria-label="Main navigation">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
@@ -247,7 +293,7 @@
           <h1 id="pageTitle">Good morning, Aarab</h1>
         </div>
         <div class="top-actions">
-          <span class="date-label">The Aarab House&nbsp; · &nbsp;Property #WH-01</span>
+          <span class="date-label">The Aarab House&nbsp; · &nbsp;Property #WH-01</span><div class="account-actions"><button class="secondary-btn" type="button" id="signOutButton">Sign out</button></div>
           <button class="icon-btn" type="button" aria-label="Notifications" id="notificationsButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
           <button class="primary-btn" id="newInvoiceButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
         </div>
@@ -321,6 +367,20 @@
     </main>
   </div>
 
+
+    <section class="panel guest-panel" id="guestSection">
+      <div class="guest-toolbar">
+        <div><h2 class="panel-title">Guest directory</h2><p class="panel-subtitle">Manage guest contact details stored securely in your database.</p></div>
+        <div class="invoice-tools"><div class="search"><input id="guestSearch" type="search" placeholder="Search guests..."></div><button class="primary-btn" type="button" id="addGuestButton">＋ Add guest</button></div>
+      </div>
+      <div class="guest-table-wrap">
+        <table><thead><tr><th>Guest</th><th>Email</th><th>Phone</th><th>Added</th><th>Actions</th></tr></thead>
+          <tbody id="guestRows"><tr><td colspan="5" class="empty">Loading guests…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="table-foot"><span id="guestCount">0 guests</span><span>Guest details are private to your signed-in account.</span></div>
+    </section>
+
   <dialog id="invoiceDialog">
     <div class="modal-head"><div><h2>Create an invoice</h2><p>Add a guest stay and any extra charges.</p></div><button class="close-btn" type="button" data-close="invoiceDialog" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <form class="form" id="invoiceForm">
@@ -338,6 +398,21 @@
     </form>
   </dialog>
 
+
+  <dialog id="guestDialog">
+    <div class="modal-head"><div><h2 id="guestDialogTitle">Add guest</h2><p>Save guest contact details to your database.</p></div><button class="close-btn" type="button" data-close="guestDialog" aria-label="Close">×</button></div>
+    <form class="form guest-form" id="guestForm">
+      <input type="hidden" id="guestRecordId">
+      <div class="form-grid">
+        <div class="field full"><label for="guestRecordName">Full name</label><input id="guestRecordName" maxlength="80" required></div>
+        <div class="field full"><label for="guestRecordEmail">Email address</label><input id="guestRecordEmail" type="email" maxlength="120" required></div>
+        <div class="field full"><label for="guestRecordPhone">Phone (optional)</label><input id="guestRecordPhone" type="tel" maxlength="40"></div>
+        <div class="field full"><label for="guestRecordNotes">Notes (optional)</label><textarea id="guestRecordNotes" maxlength="1000" placeholder="Guest preferences or useful notes"></textarea></div>
+      </div>
+      <div class="form-actions"><button class="secondary-btn" type="button" data-close="guestDialog">Cancel</button><button class="primary-btn" type="submit" id="saveGuestButton">Save guest</button></div>
+    </form>
+  </dialog>
+
   <dialog id="detailDialog">
     <div class="modal-head"><div><h2 id="detailTitle">Invoice details</h2><p id="detailSubtitle"></p></div><button class="close-btn" type="button" data-close="detailDialog" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="detail-body" id="detailBody"></div>
@@ -345,247 +420,177 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script>
     (() => {
-      const STORAGE_KEY = "staywell-invoices-v1";
+      // STEP 1: Paste your Supabase Project URL and anon/public key here.
+      // Never put a service_role/secret key in this file.
+      const SUPABASE_URL = "https://wozaoqxxktjwkpdvukup.supabase.co";
+      const SUPABASE_ANON_KEY = "sb_publishable_Eg7c7-S502CNrcX44RaeWQ_IjsDuXGw";
+
+      const $ = (id) => document.getElementById(id);
+      const configured = !SUPABASE_URL.startsWith("PASTE_") && !SUPABASE_ANON_KEY.startsWith("PASTE_");
+      const client = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+      const money = (v) => new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(Number(v)||0);
       const day = 86400000;
-      const dateOffset = (offset) => {
-        const date = new Date();
-        date.setHours(12, 0, 0, 0);
-        date.setDate(date.getDate() + offset);
-        return date.toISOString().slice(0, 10);
-      };
-      const defaults = [
-        { id: "INV-240618", guest: "Subigya Aryal", email: "subigya@gmail.com", room: "201", issue: dateOffset(-2), due: dateOffset(5), amount: 642.40, status: "pending", checkIn: dateOffset(3), checkOut: dateOffset(6) },
-        { id: "INV-240617", guest: "Nirviik Bartaula", email: "nirviik.@gmail.com", room: "104", issue: dateOffset(-3), due: dateOffset(4), amount: 389.00, status: "paid", checkIn: dateOffset(-4), checkOut: dateOffset(-2) },
-        { id: "INV-240616", guest: "Slok Uprety", email: "teamraj@gmail.com", room: "302", issue: dateOffset(-5), due: dateOffset(-1), amount: 1248.50, status: "overdue", checkIn: dateOffset(-8), checkOut: dateOffset(-4) },
-        { id: "INV-240615", guest: "Naran Gopal", email: "naranrockstar@gmail.com", room: "108", issue: dateOffset(-7), due: dateOffset(1), amount: 275.00, status: "pending", checkIn: dateOffset(1), checkOut: dateOffset(2) },
-        { id: "INV-240614", guest: "Arjun Reddy", email: "arjun@gmail.com", room: "205", issue: dateOffset(-9), due: dateOffset(-2), amount: 817.25, status: "paid", checkIn: dateOffset(-13), checkOut: dateOffset(-10) },
-        { id: "INV-240613", guest: "Laure Khan", email: "laure.m@email.com", room: "110", issue: dateOffset(-11), due: dateOffset(-4), amount: 456.00, status: "overdue", checkIn: dateOffset(-15), checkOut: dateOffset(-12) },
-        { id: "INV-240612", guest: "Lil jhol", email: "dumdum@gmail.com", room: "203", issue: dateOffset(-13), due: dateOffset(-6), amount: 530.75, status: "paid", checkIn: dateOffset(-18), checkOut: dateOffset(-15) },
-        { id: "INV-240611", guest: "Jamesy Pandit", email: "dadaaailechillmaxa@gmail.com", room: "301", issue: dateOffset(-15), due: dateOffset(-8), amount: 1045.00, status: "pending", checkIn: dateOffset(-1), checkOut: dateOffset(3) }
-      ];
-      const money = (value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
-      const formatDate = (value) => new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-      const safeLoad = () => {
-        try {
-          const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (Array.isArray(stored) && stored.every((item) => item && typeof item.id === "string" && typeof item.amount === "number")) return stored;
-        } catch (error) {
-          console.warn("Could not load saved invoices; using sample invoices.", error);
-        }
-        return defaults;
-      };
-      let invoices = safeLoad();
-      let currentPage = 1;
-      const pageSize = 6;
-      let activeInvoice = null;
-      const rows = document.getElementById("invoiceRows");
-      const searchInput = document.getElementById("searchInput");
-      const statusFilter = document.getElementById("statusFilter");
-      const toast = document.getElementById("toast");
-      let toastTimer;
+      const dateOffset = (offset) => { const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+offset); return d.toISOString().slice(0,10); };
+      const formatDate = (v) => v ? new Date(`${v}T12:00:00`).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) : "—";
+      const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      const initials = (name) => String(name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
+      const statusText = (s) => s.charAt(0).toUpperCase()+s.slice(1);
+      let invoices=[], guests=[], activeInvoice=null, currentPage=1, toastTimer, isSignUp=false;
+      const pageSize=6, rows=$("invoiceRows"), toast=$("toast");
+      const showToast=(msg)=>{toast.textContent=msg;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2800);};
 
-      const save = () => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(invoices));
-        } catch (error) {
-          console.error("Could not save invoices to this browser.", error);
-          showToast("Changes couldn't be saved in this browser.");
+      function showAuthError(msg){ $("authError").textContent=msg||""; }
+      function setAuthMode(signup){
+        isSignUp=signup; $("authHeading").textContent=signup?"Create manager account":"Sign in to Staywell";
+        $("authDescription").textContent=signup?"Create an account for the person who manages this hotel.":"Use your manager account to securely access your hotel's invoices and guest records.";
+        $("authSubmit").textContent=signup?"Create account":"Sign in";
+        $("toggleAuthMode").textContent=signup?"Back to sign in":"Create a manager account";
+        $("authPassword").autocomplete=signup?"new-password":"current-password"; showAuthError("");
+      }
+      async function handleAuth(event){
+        event.preventDefault(); if(!client){showAuthError("Setup required: add your Supabase URL and anon/public key in the script first.");return;}
+        const email=$("authEmail").value.trim(), password=$("authPassword").value;
+        $("authSubmit").disabled=true; showAuthError("");
+        try{
+          const result=isSignUp ? await client.auth.signUp({email,password}) : await client.auth.signInWithPassword({email,password});
+          if(result.error) throw result.error;
+          if(isSignUp && !result.data.session) showAuthError("Account created. Check your email to confirm it, then sign in.");
+          else await startApp();
+        }catch(err){showAuthError(err.message||"Authentication failed.");}
+        finally{$("authSubmit").disabled=false;}
+      }
+      async function startApp(){
+        $("authScreen").style.display="none"; $("mainApp").style.display="flex";
+        const {data:{user}}=await client.auth.getUser();
+        if(user){const name=user.email?.split("@")[0]||"Manager";document.querySelector(".profile-name").textContent=name;}
+        await refreshData(); render(); renderGuests();
+      }
+      async function refreshData(){
+        const [g,i]=await Promise.all([
+          client.from("guests").select("*").order("created_at",{ascending:false}),
+          client.from("invoices").select("*, guests(name,email)").order("issue_date",{ascending:false})
+        ]);
+        if(g.error) throw g.error; if(i.error) throw i.error;
+        guests=g.data||[];
+        invoices=(i.data||[]).map(x=>({...x,guest:x.guests?.name||"Guest",email:x.guests?.email||"",room:x.room_number,issue:x.issue_date,due:x.due_date,checkIn:x.check_in,checkOut:x.check_out}));
+      }
+      function getFilteredInvoices(){
+        const q=$("searchInput").value.trim().toLowerCase(), f=$("statusFilter").value;
+        return invoices.filter(x=>(!q||[x.invoice_no,x.guest,x.email,x.room].some(v=>String(v??"").toLowerCase().includes(q)))&&(f==="all"||x.status===f));
+      }
+      function renderTable(){
+        const filtered=getFilteredInvoices(), pages=Math.max(1,Math.ceil(filtered.length/pageSize)); currentPage=Math.min(currentPage,pages);
+        const shown=filtered.slice((currentPage-1)*pageSize,currentPage*pageSize);
+        rows.innerHTML=shown.map(x=>`<tr><td><span class="invoice-id">${escapeHtml(x.invoice_no)}</span></td><td><div class="guest-cell"><span class="guest-avatar">${escapeHtml(initials(x.guest))}</span><div><div class="guest-name">${escapeHtml(x.guest)}</div><div class="guest-email">${escapeHtml(x.email)}</div></div></div></td><td>Room ${escapeHtml(x.room)}</td><td>${formatDate(x.issue)}</td><td>${formatDate(x.due)}</td><td class="amount">${money(x.amount)}</td><td><span class="status ${escapeHtml(x.status)}">${statusText(x.status)}</span></td><td><button class="row-action" type="button" data-view="${escapeHtml(x.id)}" aria-label="View invoice">↗</button></td></tr>`).join("");
+        if(!shown.length) rows.innerHTML='<tr><td class="empty" colspan="8">No invoices found. Create your first invoice.</td></tr>';
+        $("invoiceCount").textContent=`${invoices.length} invoice${invoices.length===1?"":"s"}`;
+        $("showingCount").textContent=`${filtered.length} invoice${filtered.length===1?"":"s"}`;
+        $("pageLabel").textContent=`${currentPage} / ${pages}`;$("prevPage").disabled=currentPage<=1;$("nextPage").disabled=currentPage>=pages;
+      }
+      function renderMetrics(){
+        const today=dateOffset(0), month=new Date().toISOString().slice(0,7);
+        const monthly=invoices.filter(x=>String(x.issue).slice(0,7)===month);
+        const paid=invoices.filter(x=>x.status==="paid"), pending=invoices.filter(x=>x.status!=="paid");
+        const overdue=pending.filter(x=>x.due<today);
+        $("revenueMetric").textContent=money(monthly.reduce((s,x)=>s+Number(x.amount),0));
+        $("outstandingMetric").textContent=money(pending.reduce((s,x)=>s+Number(x.amount),0));
+        $("collectedMetric").textContent=money(paid.reduce((s,x)=>s+Number(x.amount),0));
+        $("overdueMetric").textContent=overdue.length;$("pendingCaption").textContent=`${pending.length} invoice${pending.length===1?"":"s"}`;$("paidCaption").textContent=`${paid.length} invoice${paid.length===1?"":"s"}`;
+      }
+      function render(){renderMetrics();renderTable();}
+      function renderGuests(){
+        const q=$("guestSearch").value.trim().toLowerCase();
+        const list=guests.filter(g=>[g.name,g.email,g.phone].some(v=>String(v||"").toLowerCase().includes(q)));
+        $("guestRows").innerHTML=list.map(g=>`<tr><td><div class="guest-cell"><span class="guest-avatar">${escapeHtml(initials(g.name))}</span><strong>${escapeHtml(g.name)}</strong></div></td><td>${escapeHtml(g.email)}</td><td>${escapeHtml(g.phone||"—")}</td><td>${formatDate(String(g.created_at||"").slice(0,10))}</td><td><div class="guest-actions"><button class="small-action" data-edit-guest="${g.id}">Edit</button><button class="small-action delete" data-delete-guest="${g.id}">Delete</button></div></td></tr>`).join("");
+        if(!list.length)$("guestRows").innerHTML='<tr><td class="empty" colspan="5">No guests found. Add your first guest.</td></tr>';
+        $("guestCount").textContent=`${guests.length} guest${guests.length===1?"":"s"}`;
+      }
+      function makeInvoiceNo(){return `INV-${Date.now().toString().slice(-9)}`;}
+      const daysBetween=(a,b)=>Math.round((new Date(`${b}T12:00:00`)-new Date(`${a}T12:00:00`))/day);
+      function updateEstimate(){
+        const f=$("invoiceForm"), n=daysBetween(f.elements.checkIn.value,f.elements.checkOut.value);
+        const nights=n>0?n:0, base=nights*(Number(f.elements.nightlyRate.value)||0)+(Number(f.elements.extras.value)||0);
+        $("estimateAmount").textContent=money(base*1.1);$("estimateLabel").textContent=`${nights} night${nights===1?"":"s"} · stay & extras + 10% tax`;
+      }
+      async function openDetails(id){
+        activeInvoice=invoices.find(x=>x.id===id);if(!activeInvoice)return;
+        $("detailTitle").textContent=activeInvoice.invoice_no;$("detailSubtitle").textContent=`Issued ${formatDate(activeInvoice.issue)}`;
+        $("detailBody").innerHTML=`<div class="detail-total"><span>Total due</span><strong>${money(activeInvoice.amount)}</strong></div><div class="detail-grid"><div><div class="detail-label">Guest</div><div class="detail-value">${escapeHtml(activeInvoice.guest)}</div></div><div><div class="detail-label">Email</div><div class="detail-value">${escapeHtml(activeInvoice.email)}</div></div><div><div class="detail-label">Room</div><div class="detail-value">Room ${escapeHtml(activeInvoice.room)}</div></div><div><div class="detail-label">Status</div><div class="detail-value"><span class="status ${activeInvoice.status}">${statusText(activeInvoice.status)}</span></div></div><div><div class="detail-label">Check-in</div><div class="detail-value">${formatDate(activeInvoice.checkIn)}</div></div><div><div class="detail-label">Check-out</div><div class="detail-value">${formatDate(activeInvoice.checkOut)}</div></div><div><div class="detail-label">Due date</div><div class="detail-value">${formatDate(activeInvoice.due)}</div></div></div><div class="detail-actions"><button class="secondary-btn danger-btn" id="deleteInvoice">Delete invoice</button><button class="secondary-btn" id="printInvoice">Print invoice</button>${activeInvoice.status==="paid"?"":'<button class="primary-btn" id="markPaid">Mark as paid</button>'}</div>`;
+        $("detailDialog").showModal();
+      }
+      function openGuestForm(g=null){
+        $("guestForm").reset();$("guestRecordId").value=g?.id||"";$("guestRecordName").value=g?.name||"";$("guestRecordEmail").value=g?.email||"";$("guestRecordPhone").value=g?.phone||"";$("guestRecordNotes").value=g?.notes||"";
+        $("guestDialogTitle").textContent=g?"Edit guest":"Add guest";$("saveGuestButton").textContent=g?"Update guest":"Save guest";$("guestDialog").showModal();
+      }
+      async function refreshAndRender(){await refreshData();render();renderGuests();}
+      async function saveInvoice(event){
+        event.preventDefault();const f=event.currentTarget,d=new FormData(f);
+        const checkIn=String(d.get("checkIn")),checkOut=String(d.get("checkOut")),nights=daysBetween(checkIn,checkOut);
+        if(nights<1||nights>365){f.elements.checkOut.setCustomValidity("Check-out must be after check-in and within one year.");f.elements.checkOut.reportValidity();f.elements.checkOut.setCustomValidity("");return;}
+        const email=String(d.get("guestEmail")).trim().toLowerCase(),name=String(d.get("guestName")).trim();
+        try{
+          let {data:guest,error}=await client.from("guests").select("*").eq("email",email).maybeSingle();
+          if(error)throw error;
+          if(guest){const upd=await client.from("guests").update({name}).eq("id",guest.id).select().single();if(upd.error)throw upd.error;guest=upd.data;}
+          else {const ins=await client.from("guests").insert({name,email}).select().single();if(ins.error)throw ins.error;guest=ins.data;}
+          const rate=Number(d.get("nightlyRate")),extras=Number(d.get("extras"))||0,amount=Math.round((nights*rate+extras)*1.1*100)/100;
+          const due=new Date(`${dateOffset(0)}T12:00:00`);due.setDate(due.getDate()+7);
+          const result=await client.from("invoices").insert({guest_id:guest.id,invoice_no:makeInvoiceNo(),room_number:String(d.get("roomNumber")),issue_date:dateOffset(0),due_date:due.toISOString().slice(0,10),amount,status:"pending",check_in:checkIn,check_out:checkOut}).select().single();
+          if(result.error)throw result.error;
+          await refreshAndRender();f.reset();f.elements.nightlyRate.value="185";f.elements.extras.value="0";updateEstimate();$("invoiceDialog").close();showToast("Invoice and guest record saved to database.");
+        }catch(err){showToast(`Could not save invoice: ${err.message}`);}
+      }
+      async function saveGuest(event){
+        event.preventDefault();const id=$("guestRecordId").value;
+        const payload={name:$("guestRecordName").value.trim(),email:$("guestRecordEmail").value.trim().toLowerCase(),phone:$("guestRecordPhone").value.trim()||null,notes:$("guestRecordNotes").value.trim()||null};
+        try{
+          const result=id?await client.from("guests").update(payload).eq("id",id):await client.from("guests").insert(payload);
+          if(result.error)throw result.error;await refreshAndRender();$("guestDialog").close();showToast(id?"Guest updated.":"Guest added.");
+        }catch(err){showToast(`Could not save guest: ${err.message}`);}
+      }
+      async function boot(){
+        $("todayLabel").textContent=new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+        $("authForm").addEventListener("submit",handleAuth);
+        $("toggleAuthMode").addEventListener("click",()=>setAuthMode(!isSignUp));
+        if(!configured){showAuthError("Before using Staywell, add your Supabase Project URL and anon/public key in the script.");return;}
+        const {data:{session}}=await client.auth.getSession();
+        if(session){try{await startApp();}catch(err){showAuthError(err.message);$("authScreen").style.display="grid";$("mainApp").style.display="none";}}
+        client.auth.onAuthStateChange((_event,session)=>{if(!session){$("mainApp").style.display="none";$("authScreen").style.display="grid";}});
+      }
+      $("signOutButton").addEventListener("click",async()=>{await client.auth.signOut();});
+      $("newInvoiceButton").addEventListener("click",()=>{$("invoiceDialog").showModal();updateEstimate();});
+      $("invoiceForm").addEventListener("input",updateEstimate);$("invoiceForm").addEventListener("change",updateEstimate);$("invoiceForm").addEventListener("submit",saveInvoice);
+      document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$ (b.dataset.close).close()));
+      rows.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)openDetails(b.dataset.view);});
+      $("detailBody").addEventListener("click",async e=>{
+        if(e.target.closest("#printInvoice"))window.print();
+        if(e.target.closest("#deleteInvoice")&&activeInvoice&&confirm("Delete this invoice?")){
+          const r=await client.from("invoices").delete().eq("id",activeInvoice.id);if(r.error)showToast(r.error.message);else{await refreshAndRender();$("detailDialog").close();showToast("Invoice deleted.");}
         }
-      };
-      const showToast = (message) => {
-        toast.textContent = message;
-        toast.classList.add("show");
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
-      };
-      const statusText = (status) => status.charAt(0).toUpperCase() + status.slice(1);
-      const initials = (name) => name.split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
-      const persistAndRender = () => {
-        save();
-        render();
-      };
-      const getFilteredInvoices = () => {
-        const query = searchInput.value.trim().toLowerCase();
-        const filter = statusFilter.value;
-        return invoices.filter((invoice) => {
-          const matchesQuery = !query || [invoice.id, invoice.guest, invoice.email, invoice.room].some((value) => String(value).toLowerCase().includes(query));
-          return matchesQuery && (filter === "all" || invoice.status === filter);
-        }).sort((a, b) => b.issue.localeCompare(a.issue));
-      };
-      const renderTable = () => {
-        const filtered = getFilteredInvoices();
-        const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-        currentPage = Math.min(currentPage, pages);
-        const shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-        rows.innerHTML = shown.map((invoice) => `
-          <tr>
-            <td><span class="invoice-id">${escapeHtml(invoice.id)}</span></td>
-            <td><div class="guest-cell"><span class="guest-avatar">${escapeHtml(initials(invoice.guest))}</span><div><div class="guest-name">${escapeHtml(invoice.guest)}</div><div class="guest-email">${escapeHtml(invoice.email)}</div></div></div></td>
-            <td>Room ${escapeHtml(invoice.room)}</td>
-            <td>${formatDate(invoice.issue)}</td><td>${formatDate(invoice.due)}</td>
-            <td class="amount">${money(invoice.amount)}</td>
-            <td><span class="status ${invoice.status}">${statusText(invoice.status)}</span></td>
-            <td><button class="row-action" type="button" aria-label="View ${escapeHtml(invoice.id)}" data-view="${escapeHtml(invoice.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4M11 8v6M8 11h6"/></svg></button></td>
-          </tr>`).join("");
-        if (shown.length === 0) rows.innerHTML = `<tr><td class="empty" colspan="8">No invoices match your search.</td></tr>`;
-        document.getElementById("invoiceCount").textContent = `${invoices.length} invoice${invoices.length === 1 ? "" : "s"}`;
-        document.getElementById("showingCount").textContent = `${filtered.length} invoice${filtered.length === 1 ? "" : "s"}`;
-        document.getElementById("pageLabel").textContent = `${currentPage} / ${pages}`;
-        document.getElementById("prevPage").disabled = currentPage <= 1;
-        document.getElementById("nextPage").disabled = currentPage >= pages;
-      };
-      const renderMetrics = () => {
-        const today = dateOffset(0);
-        const thisMonth = new Date().toISOString().slice(0, 7);
-        const monthInvoices = invoices.filter((invoice) => invoice.issue.slice(0, 7) === thisMonth);
-        const paid = invoices.filter((invoice) => invoice.status === "paid");
-        const pending = invoices.filter((invoice) => invoice.status !== "paid");
-        const overdue = invoices.filter((invoice) => invoice.status !== "paid" && invoice.due < today);
-        const monthRevenue = monthInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
-        const outstanding = pending.reduce((sum, invoice) => sum + invoice.amount, 0);
-        const collected = paid.reduce((sum, invoice) => sum + invoice.amount, 0);
-        document.getElementById("revenueMetric").textContent = money(monthRevenue);
-        document.getElementById("outstandingMetric").textContent = money(outstanding);
-        document.getElementById("collectedMetric").textContent = money(collected);
-        document.getElementById("overdueMetric").textContent = overdue.length;
-        document.getElementById("pendingCaption").textContent = `${pending.length} invoice${pending.length === 1 ? "" : "s"}`;
-        document.getElementById("paidCaption").textContent = `${paid.length} invoice${paid.length === 1 ? "" : "s"}`;
-      };
-      const render = () => { renderMetrics(); renderTable(); };
-      const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-      const makeId = () => {
-        const highest = invoices.reduce((max, invoice) => Math.max(max, Number(invoice.id.replace(/\D/g, "")) || 0), 240600);
-        return `INV-${highest + 1}`;
-      };
-      const daysBetween = (start, end) => Math.round((new Date(`${end}T12:00:00`) - new Date(`${start}T12:00:00`)) / day);
-      const updateEstimate = () => {
-        const form = document.getElementById("invoiceForm");
-        const start = form.elements.checkIn.value;
-        const end = form.elements.checkOut.value;
-        const nights = start && end && daysBetween(start, end) > 0 ? daysBetween(start, end) : 0;
-        const rate = Number(form.elements.nightlyRate.value) || 0;
-        const extras = Number(form.elements.extras.value) || 0;
-        const base = nights * rate + extras;
-        document.getElementById("estimateAmount").textContent = money(base * 1.1);
-        document.getElementById("estimateLabel").textContent = `${nights} night${nights === 1 ? "" : "s"} · stay & extras + 10% tax`;
-      };
-      const openDetails = (id) => {
-        activeInvoice = invoices.find((invoice) => invoice.id === id);
-        if (!activeInvoice) return;
-        document.getElementById("detailTitle").textContent = activeInvoice.id;
-        document.getElementById("detailSubtitle").textContent = `Issued ${formatDate(activeInvoice.issue)}`;
-        document.getElementById("detailBody").innerHTML = `
-          <div class="detail-total"><span>Total due</span><strong>${money(activeInvoice.amount)}</strong></div>
-          <div class="detail-grid">
-            <div><div class="detail-label">Guest</div><div class="detail-value">${escapeHtml(activeInvoice.guest)}</div></div>
-            <div><div class="detail-label">Email</div><div class="detail-value">${escapeHtml(activeInvoice.email)}</div></div>
-            <div><div class="detail-label">Room</div><div class="detail-value">Room ${escapeHtml(activeInvoice.room)}</div></div>
-            <div><div class="detail-label">Status</div><div class="detail-value"><span class="status ${activeInvoice.status}">${statusText(activeInvoice.status)}</span></div></div>
-            <div><div class="detail-label">Check-in</div><div class="detail-value">${activeInvoice.checkIn ? formatDate(activeInvoice.checkIn) : "—"}</div></div>
-            <div><div class="detail-label">Check-out</div><div class="detail-value">${activeInvoice.checkOut ? formatDate(activeInvoice.checkOut) : "—"}</div></div>
-            <div><div class="detail-label">Due date</div><div class="detail-value">${formatDate(activeInvoice.due)}</div></div>
-          </div>
-          <div class="detail-actions">
-            <button type="button" class="secondary-btn danger-btn" id="deleteInvoice">Delete invoice</button>
-            <button type="button" class="secondary-btn" id="printInvoice">Print invoice</button>
-            ${activeInvoice.status === "paid" ? "" : '<button type="button" class="primary-btn" id="markPaid">Mark as paid</button>'}
-          </div>`;
-        document.getElementById("detailDialog").showModal();
-      };
-
-      const invoiceDialog = document.getElementById("invoiceDialog");
-      document.getElementById("newInvoiceButton").addEventListener("click", () => invoiceDialog.showModal());
-      document.getElementById("invoiceForm").addEventListener("input", updateEstimate);
-      document.getElementById("invoiceForm").addEventListener("change", updateEstimate);
-      document.getElementById("invoiceForm").addEventListener("submit", (event) => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const data = new FormData(form);
-        const checkIn = String(data.get("checkIn"));
-        const checkOut = String(data.get("checkOut"));
-        const nights = daysBetween(checkIn, checkOut);
-        const rate = Number(data.get("nightlyRate"));
-        const extras = Number(data.get("extras"));
-        if (nights < 1 || nights > 365) {
-          form.elements.checkOut.setCustomValidity("Check-out must be after check-in and within one year.");
-          form.elements.checkOut.reportValidity();
-          form.elements.checkOut.setCustomValidity("");
-          return;
-        }
-        const amount = Math.round((nights * rate + extras) * 1.1 * 100) / 100;
-        const issue = dateOffset(0);
-        const dueDate = new Date(`${issue}T12:00:00`);
-        dueDate.setDate(dueDate.getDate() + 7);
-        invoices.unshift({
-          id: makeId(),
-          guest: String(data.get("guestName")).trim(),
-          email: String(data.get("guestEmail")).trim(),
-          room: String(data.get("roomNumber")),
-          issue,
-          due: dueDate.toISOString().slice(0, 10),
-          amount,
-          status: "pending",
-          checkIn,
-          checkOut
-        });
-        persistAndRender();
-        form.reset();
-        form.elements.nightlyRate.value = "185";
-        form.elements.extras.value = "0";
-        updateEstimate();
-        invoiceDialog.close();
-        showToast("Invoice created successfully.");
-      });
-      document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => document.getElementById(button.dataset.close).close()));
-      rows.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-view]");
-        if (button) openDetails(button.dataset.view);
-      });
-      document.getElementById("detailBody").addEventListener("click", (event) => {
-        if (event.target.closest("#printInvoice")) window.print();
-        if (event.target.closest("#deleteInvoice") && activeInvoice) {
-          const invoiceId = activeInvoice.id;
-          if (!window.confirm(`Delete ${invoiceId} and its guest details? This cannot be undone.`)) return;
-          invoices = invoices.filter((invoice) => invoice.id !== invoiceId);
-          persistAndRender();
-          document.getElementById("detailDialog").close();
-          activeInvoice = null;
-          showToast("Invoice and guest details deleted.");
-        }
-        if (event.target.closest("#markPaid") && activeInvoice) {
-          activeInvoice.status = "paid";
-          persistAndRender();
-          document.getElementById("detailDialog").close();
-          showToast(`${activeInvoice.id} marked as paid.`);
+        if(e.target.closest("#markPaid")&&activeInvoice){
+          const r=await client.from("invoices").update({status:"paid"}).eq("id",activeInvoice.id);if(r.error)showToast(r.error.message);else{await refreshAndRender();$("detailDialog").close();showToast("Invoice marked as paid.");}
         }
       });
-      searchInput.addEventListener("input", () => { currentPage = 1; renderTable(); });
-      statusFilter.addEventListener("change", () => { currentPage = 1; renderTable(); });
-      document.getElementById("prevPage").addEventListener("click", () => { currentPage -= 1; renderTable(); });
-      document.getElementById("nextPage").addEventListener("click", () => { currentPage += 1; renderTable(); });
-      document.getElementById("invoicesNav").addEventListener("click", () => {
-        document.getElementById("invoiceSection").scrollIntoView({ behavior: "smooth", block: "start" });
-        searchInput.focus({ preventScroll: true });
+      $("addGuestButton").addEventListener("click",()=>openGuestForm());
+      $("guestForm").addEventListener("submit",saveGuest);
+      $("guestRows").addEventListener("click",async e=>{
+        const edit=e.target.closest("[data-edit-guest]"),del=e.target.closest("[data-delete-guest]");
+        if(edit){openGuestForm(guests.find(g=>g.id===edit.dataset.editGuest));return;}
+        if(del){const g=guests.find(x=>x.id===del.dataset.deleteGuest);if(!g||!confirm(`Delete guest ${g.name}? Existing invoices will be retained, but the guest record may be restricted by database rules.`))return;
+          const r=await client.from("guests").delete().eq("id",g.id);if(r.error)showToast(r.error.message);else{await refreshAndRender();showToast("Guest deleted.");}}
       });
-      document.getElementById("roomsNav").addEventListener("click", () => showToast("Room availability is shown in today's occupancy."));
-      document.getElementById("guestsNav").addEventListener("click", () => { document.getElementById("searchInput").focus(); showToast("Search invoices by guest name or email."); });
-      document.getElementById("helpButton").addEventListener("click", () => showToast("Contact aztec2419@gmail.com for help."));
-      document.getElementById("notificationsButton").addEventListener("click", () => showToast("You're all caught up."));
-      document.getElementById("periodSelect").addEventListener("change", (event) => showToast(`Revenue view: ${event.target.value}`));
-      document.querySelectorAll(".nav button").forEach((button) => button.addEventListener("click", () => {
-        document.querySelectorAll(".nav button").forEach((item) => { item.classList.remove("active"); item.removeAttribute("aria-current"); });
-        button.classList.add("active");
-        button.setAttribute("aria-current", "page");
-        if (button.id === "invoicesNav") document.getElementById("pageTitle").textContent = "Invoice management";
-        else if (button.id === "roomsNav") document.getElementById("pageTitle").textContent = "Rooms & stays";
-        else if (button.id === "guestsNav") document.getElementById("pageTitle").textContent = "Guest billing";
-        else document.getElementById("pageTitle").textContent = "Good morning, Aarab";
-      }));
-      document.querySelector(".nav button").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
-      const today = new Date();
-      document.getElementById("todayLabel").textContent = today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-      render();
-      updateEstimate();
+      $("guestSearch").addEventListener("input",renderGuests);
+      $("searchInput").addEventListener("input",()=>{currentPage=1;renderTable();});
+      $("statusFilter").addEventListener("change",()=>{currentPage=1;renderTable();});
+      $("prevPage").addEventListener("click",()=>{currentPage--;renderTable();});$("nextPage").addEventListener("click",()=>{currentPage++;renderTable();});
+      $("invoicesNav").addEventListener("click",()=>{$("guestSection").classList.remove("visible");$("invoiceSection").scrollIntoView({behavior:"smooth"});});
+      $("guestsNav").addEventListener("click",()=>{$("guestSection").classList.add("visible");$("guestSection").scrollIntoView({behavior:"smooth"});renderGuests();});
+      $("roomsNav").addEventListener("click",()=>showToast("Room availability summary is shown on the overview."));
+      $("helpButton").addEventListener("click",()=>showToast("Contact your Staywell administrator for help."));
+      $("notificationsButton").addEventListener("click",()=>showToast("You're all caught up."));
+      $("periodSelect").addEventListener("change",e=>showToast(`Revenue view: ${e.target.value}`));
+      document.querySelector(".nav button").addEventListener("click",()=>{$("guestSection").classList.remove("visible");window.scrollTo({top:0,behavior:"smooth"});});
+      boot().catch(err=>showAuthError(err.message));
     })();
   </script>
 </body>
