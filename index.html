@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Staywell — Hotel billing</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172620;
+      --muted: #78827b;
+      --line: #e8ebe6;
+      --paper: #fff;
+      --canvas: #f5f6f2;
+      --green: #2e7356;
+      --green-dark: #1d4936;
+      --green-soft: #e8f2eb;
+      --amber: #a76b27;
+      --amber-soft: #fbf1e4;
+      --red: #b94a48;
+      --red-soft: #fae9e7;
+      --nav: #17352a;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; z-index: 4; width: 244px; display: flex; flex-direction: column;
+      padding: 27px 17px 18px; color: #e6eee8; background: var(--nav);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 11px 38px; }
+    .brand-mark {
+      display: grid; width: 36px; height: 36px; place-items: center; border-radius: 12px;
+      color: #17352a; background: #d5e7d8;
+    }
+    .brand-name { font-family: Georgia, serif; font-size: 21px; letter-spacing: -.5px; }
+    .brand-name span { display: block; margin-top: 1px; color: #a6b8aa; font: 9px/1.2 inherit; letter-spacing: 1.7px; text-transform: uppercase; }
+    .nav-label { padding: 0 12px 10px; color: #91a69a; font-size: 10px; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase; }
+    .nav { display: grid; gap: 5px; }
+    .nav button {
+      display: flex; align-items: center; gap: 13px; width: 100%; padding: 11px 12px; border: 0; border-radius: 8px;
+      color: #bac9bf; background: transparent; text-align: left; font-size: 13px; transition: .15s ease;
+    }
+    .nav button:hover { color: #fff; background: #234638; }
+    .nav button.active { color: #fff; background: #2a5140; font-weight: 600; }
+    .nav svg { width: 17px; height: 17px; stroke-width: 1.8; }
+    .side-spacer { flex: 1; }
+    .help-card { margin: 15px 3px 18px; padding: 15px; border: 1px solid #335242; border-radius: 10px; background: #1b3c2f; }
+    .help-card strong { display: block; margin-bottom: 5px; color: #f0f5f1; font-size: 12px; }
+    .help-card p { margin: 0 0 12px; color: #aabdb0; font-size: 11px; line-height: 1.55; }
+    .help-card button { padding: 0; border: 0; color: #d4e8d6; background: transparent; font-size: 11px; font-weight: 600; }
+    .profile { display: flex; align-items: center; gap: 10px; padding: 15px 8px 0; border-top: 1px solid #315042; }
+    .avatar { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #284936; background: #dce8d9; font-size: 11px; font-weight: 700; }
+    .profile-name { color: #f1f5f2; font-size: 11px; font-weight: 600; }
+    .profile-role { margin-top: 3px; color: #a2b5a8; font-size: 10px; }
+    .main { width: calc(100% - 244px); min-width: 0; margin-left: 244px; padding: 29px clamp(22px, 4vw, 58px) 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 29px; }
+    .eyebrow { margin-bottom: 5px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .3px; }
+    h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(26px, 3vw, 34px); font-weight: 500; letter-spacing: -.8px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .date-label { margin-right: 7px; color: var(--muted); font-size: 11px; }
+    .primary-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 39px; padding: 0 15px;
+      border: 1px solid var(--green); border-radius: 7px; color: #fff; background: var(--green); font-size: 12px; font-weight: 600;
+      transition: background .15s ease, transform .15s ease;
+    }
+    .primary-btn:hover { background: var(--green-dark); }
+    .primary-btn:active { transform: translateY(1px); }
+    .primary-btn svg { width: 15px; height: 15px; }
+    .icon-btn { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 7px; color: #647169; background: var(--paper); }
+    .icon-btn svg { width: 16px; height: 16px; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .metric { min-height: 125px; padding: 17px 18px 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; color: var(--muted); font-size: 11px; font-weight: 500; }
+    .metric-icon { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: var(--green); background: var(--green-soft); }
+    .metric-icon.amber { color: var(--amber); background: var(--amber-soft); }
+    .metric-icon.red { color: var(--red); background: var(--red-soft); }
+    .metric-icon svg { width: 15px; height: 15px; }
+    .metric-value { font-family: Georgia, serif; font-size: 25px; letter-spacing: -.5px; }
+    .metric-caption { display: flex; align-items: center; gap: 5px; margin-top: 7px; color: var(--muted); font-size: 10px; }
+    .metric-caption .up { color: var(--green); font-weight: 650; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(255px, .8fr); gap: 16px; margin-bottom: 20px; }
+    .panel { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px 19px 0; }
+    .panel-title { margin: 0; font-size: 13px; font-weight: 650; }
+    .panel-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+    .period-select { padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; color: #657168; background: #fff; font-size: 10px; }
+    .chart-wrap { height: 191px; padding: 17px 17px 10px; }
+    .chart { width: 100%; height: 100%; overflow: visible; }
+    .chart text { fill: #89938c; font-family: inherit; font-size: 9px; }
+    .chart .grid-line { stroke: #edf0ec; stroke-dasharray: 3 4; }
+    .chart .line { fill: none; stroke: #438160; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.4; }
+    .chart .fill { fill: url(#areaFill); }
+    .chart .dot { fill: #fff; stroke: #438160; stroke-width: 2; }
+    .chart .bar { fill: #dcebe0; }
+    .chart .bar.current { fill: #438160; }
+    .quick-card { display: flex; flex-direction: column; }
+    .quick-content { padding: 16px 19px 18px; }
+    .occupancy-number { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 12px; }
+    .occupancy-number strong { font-family: Georgia, serif; font-size: 30px; font-weight: 500; }
+    .occupancy-number span { color: var(--muted); font-size: 11px; }
+    .occupancy-track { height: 7px; overflow: hidden; border-radius: 8px; background: #edf1ed; }
+    .occupancy-fill { width: 76%; height: 100%; border-radius: inherit; background: #54856a; }
+    .room-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 17px; }
+    .room-stat { padding: 9px 8px; border-radius: 7px; background: #f7f8f5; }
+    .room-stat strong { display: block; font-size: 14px; font-weight: 650; }
+    .room-stat span { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .quick-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 13px 19px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+    .quick-footer strong { color: var(--green); font-size: 11px; }
+    .invoices-panel { overflow: hidden; }
+    .invoice-head { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 18px 19px 15px; }
+    .invoice-head-left { display: flex; align-items: baseline; gap: 9px; }
+    .count-pill { padding: 3px 7px; border-radius: 5px; color: #6d776f; background: #f1f3f0; font-size: 9px; font-weight: 600; }
+    .invoice-tools { display: flex; align-items: center; gap: 9px; }
+    .search { position: relative; }
+    .search svg { position: absolute; top: 9px; left: 10px; width: 14px; height: 14px; color: #929a94; pointer-events: none; }
+    .search input { width: 190px; height: 33px; padding: 0 10px 0 30px; border: 1px solid var(--line); border-radius: 6px; outline: 0; color: var(--ink); background: #fff; font-size: 10px; }
+    .search input:focus, input:focus, select:focus { border-color: #80a78e; box-shadow: 0 0 0 3px #e8f2eb; outline: 0; }
+    .filter-select { height: 33px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; color: #647067; background: #fff; font-size: 10px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    thead { background: #fafbf9; }
+    th { padding: 10px 19px; color: #858e87; text-align: left; font-size: 9px; font-weight: 600; letter-spacing: .35px; text-transform: uppercase; }
+    td { padding: 12px 19px; border-top: 1px solid #eff1ee; color: #515c54; font-size: 10px; }
+    tbody tr:hover { background: #fbfcfa; }
+    .invoice-id { color: #294d39; font-weight: 650; }
+    .guest-cell { display: flex; align-items: center; gap: 9px; }
+    .guest-avatar { display: grid; width: 27px; height: 27px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #466c51; background: #eaf1e9; font-size: 9px; font-weight: 700; }
+    .guest-name { color: #2c382f; font-size: 10px; font-weight: 600; }
+    .guest-email { margin-top: 3px; color: #929a93; font-size: 9px; }
+    .amount { color: #23352a; font-weight: 650; }
+    .status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 20px; font-size: 9px; font-weight: 600; }
+    .status::before { width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; }
+    .status.paid { color: #37734f; background: #e9f4eb; }
+    .status.pending { color: #a06a26; background: #fbf0df; }
+    .status.overdue { color: #ad4b48; background: #fae9e7; }
+    .row-action { display: grid; width: 26px; height: 26px; place-items: center; border: 0; border-radius: 5px; color: #78837a; background: transparent; }
+    .row-action:hover { color: var(--green); background: #eef4ef; }
+    .row-action svg { width: 15px; height: 15px; }
+    .table-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 19px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+    .table-foot strong { color: #46534a; font-weight: 600; }
+    .pager { display: flex; align-items: center; gap: 5px; }
+    .pager button { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid var(--line); border-radius: 5px; color: #7d867f; background: #fff; }
+    .pager button:disabled { opacity: .4; cursor: default; }
+    .pager span { padding: 0 6px; }
+    .empty { padding: 32px 15px; color: var(--muted); text-align: center; font-size: 11px; }
+    .toast { position: fixed; right: 24px; bottom: 23px; z-index: 10; padding: 12px 16px; border-radius: 8px; color: #fff; background: #214a36; box-shadow: 0 8px 26px #17352a33; font-size: 12px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    dialog { width: min(525px, calc(100% - 28px)); max-height: 90vh; padding: 0; overflow: auto; border: 0; border-radius: 12px; color: var(--ink); box-shadow: 0 20px 70px #14271e40; }
+    dialog::backdrop { background: #14251dc2; backdrop-filter: blur(2px); }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 21px 23px 15px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { margin: 0; font-family: Georgia, serif; font-size: 22px; font-weight: 500; }
+    .modal-head p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .close-btn { display: grid; width: 29px; height: 29px; place-items: center; border: 0; border-radius: 6px; color: #78827b; background: #f2f4f1; }
+    .close-btn svg { width: 15px; height: 15px; }
+    .form { padding: 18px 23px 22px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 12px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: #536057; font-size: 10px; font-weight: 600; }
+    .field input, .field select { width: 100%; height: 37px; padding: 0 10px; border: 1px solid #dfe5df; border-radius: 6px; color: var(--ink); background: #fff; font-size: 11px; }
+    .estimate { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 13px; border-radius: 7px; color: #5d695f; background: #f4f7f3; font-size: 11px; }
+    .estimate strong { color: #244b35; font-family: Georgia, serif; font-size: 19px; font-weight: 500; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .secondary-btn { min-height: 37px; padding: 0 13px; border: 1px solid var(--line); border-radius: 7px; color: #59645c; background: white; font-size: 11px; font-weight: 600; }
+    .detail-body { padding: 20px 23px 23px; }
+    .detail-total { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding: 15px; border-radius: 8px; background: #f4f7f3; }
+    .detail-total span { color: var(--muted); font-size: 11px; }
+    .detail-total strong { color: #244b35; font-family: Georgia, serif; font-size: 25px; font-weight: 500; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 10px; }
+    .detail-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .6px; }
+    .detail-value { margin-top: 5px; color: #354139; font-size: 11px; font-weight: 550; }
+    .detail-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+    @media (max-width: 1040px) {
+      .sidebar { width: 215px; }
+      .main { width: calc(100% - 215px); margin-left: 215px; padding-right: 24px; padding-left: 24px; }
+      .metric-grid { grid-template-columns: repeat(2, 1fr); }
+      .content-grid { grid-template-columns: minmax(0, 1.3fr) minmax(230px, .8fr); }
+      .date-label { display: none; }
+    }
+    @media (max-width: 760px) {
+      .sidebar { position: static; width: 58px; min-width: 58px; padding: 17px 7px; }
+      .brand { justify-content: center; padding: 0 0 30px; }
+      .brand-name, .nav-label, .nav button span, .help-card, .profile > div:not(.avatar) { display: none; }
+      .nav button { justify-content: center; padding: 11px; }
+      .profile { justify-content: center; padding: 15px 0 0; }
+      .main { width: calc(100% - 58px); margin-left: 0; padding: 22px 15px 35px; }
+      .topbar { align-items: flex-start; margin-bottom: 20px; }
+      .top-actions { gap: 6px; }
+      .top-actions .primary-btn { min-height: 35px; padding: 0 10px; font-size: 10px; }
+      .metric-grid { gap: 9px; margin-bottom: 13px; }
+      .metric { min-height: 112px; padding: 13px; }
+      .metric-value { font-size: 22px; }
+      .content-grid { grid-template-columns: 1fr; gap: 13px; margin-bottom: 13px; }
+      .invoice-head { align-items: flex-start; flex-direction: column; }
+      .invoice-tools { width: 100%; }
+      .search { flex: 1; }
+      .search input { width: 100%; }
+      th, td { padding-right: 12px; padding-left: 12px; }
+      .table-foot { padding-right: 12px; padding-left: 12px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+    }
+    @media (max-width: 390px) {
+      .top-actions .icon-btn { display: none; }
+      .top-actions .primary-btn { padding: 0 8px; }
+      .metric-top { font-size: 10px; }
+      .metric-caption { font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V8l8-5 8 5v12M8 20v-6h8v6M9 9h.01M15 9h.01"/></svg>
+        </div>
+        <div class="brand-name">Staywell<span>Hospitality</span></div>
+      </div>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <button class="active" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg><span>Overview</span></button>
+        <button type="button" id="invoicesNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 3h8l5 5v13H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg><span>Invoices</span></button>
+        <button type="button" id="roomsNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 20V9l9-6 9 6v11M7 20v-7h10v7M7 9h.01M17 9h.01"/></svg><span>Rooms &amp; stays</span></button>
+        <button type="button" id="guestsNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.5a3.5 3.5 0 0 1 0 6.8M18 14a5.5 5.5 0 0 1 3.5 5"/></svg><span>Guests</span></button>
+      </nav>
+      <div class="side-spacer"></div>
+      <div class="help-card"><strong>Need a hand?</strong><p>Our hospitality team is here to help you get the most out of Staywell.</p><button type="button" id="helpButton">Visit help center →</button></div>
+      <div class="profile"><div class="avatar">JM</div><div><div class="profile-name">Jordan Miller</div><div class="profile-role">Property manager</div></div></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow" id="todayLabel">Tuesday, June 18, 2024</div>
+          <h1 id="pageTitle">Good morning, Jordan</h1>
+        </div>
+        <div class="top-actions">
+          <span class="date-label">The Willow House&nbsp; · &nbsp;Property #WH-01</span>
+          <button class="icon-btn" type="button" aria-label="Notifications" id="notificationsButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
+          <button class="primary-btn" id="newInvoiceButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
+        </div>
+      </header>
+
+      <section class="metric-grid" aria-label="Billing overview">
+        <article class="metric">
+          <div class="metric-top">Revenue this month <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2v20M17 6.5c0-1.7-2.2-3-5-3S7 4.8 7 6.5 9.2 9 12 9s5 1.3 5 3-2.2 3-5 3-5-1.3-5-3M17 15.5c0 1.7-2.2 3-5 3s-5-1.3-5-3"/></svg></span></div>
+          <div class="metric-value" id="revenueMetric">$0.00</div>
+          <div class="metric-caption"><span class="up">↗ 12.8%</span> vs. last month</div>
+        </article>
+        <article class="metric">
+          <div class="metric-top">Outstanding balance <span class="metric-icon amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg></span></div>
+          <div class="metric-value" id="outstandingMetric">$0.00</div>
+          <div class="metric-caption"><span id="pendingCaption">0 invoices</span> awaiting payment</div>
+        </article>
+        <article class="metric">
+          <div class="metric-top">Payments collected <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span></div>
+          <div class="metric-value" id="collectedMetric">$0.00</div>
+          <div class="metric-caption"><span class="up" id="paidCaption">0 invoices</span> paid in total</div>
+        </article>
+        <article class="metric">
+          <div class="metric-top">Overdue invoices <span class="metric-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 9v4M12 17h.01M10.3 3.9 2.7 17.1A2 2 0 0 0 4.4 20h15.2a2 2 0 0 0 1.7-2.9L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span></div>
+          <div class="metric-value" id="overdueMetric">0</div>
+          <div class="metric-caption">Past their payment due date</div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="panel-head"><div><h2 class="panel-title">Revenue overview</h2><p class="panel-subtitle">A look at your property's earnings over time</p></div><select class="period-select" aria-label="Chart period" id="periodSelect"><option>Last 7 days</option><option>Last 30 days</option><option>This year</option></select></div>
+          <div class="chart-wrap">
+            <svg class="chart" viewBox="0 0 620 180" preserveAspectRatio="none" role="img" aria-label="Weekly revenue chart">
+              <defs><linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6da481" stop-opacity=".20"/><stop offset="1" stop-color="#6da481" stop-opacity="0"/></linearGradient></defs>
+              <line class="grid-line" x1="42" y1="25" x2="608" y2="25"/><line class="grid-line" x1="42" y1="66" x2="608" y2="66"/><line class="grid-line" x1="42" y1="107" x2="608" y2="107"/><line class="grid-line" x1="42" y1="148" x2="608" y2="148"/>
+              <text x="0" y="28">$3k</text><text x="0" y="69">$2k</text><text x="0" y="110">$1k</text><text x="13" y="151">$0</text>
+              <path class="fill" d="M48 117 C78 110 86 119 121 97 S166 88 199 98 S242 91 276 69 S321 80 354 65 S400 72 432 52 S476 60 510 40 S554 45 600 24 L600 148 L48 148Z"/>
+              <path class="line" d="M48 117 C78 110 86 119 121 97 S166 88 199 98 S242 91 276 69 S321 80 354 65 S400 72 432 52 S476 60 510 40 S554 45 600 24"/>
+              <circle class="dot" cx="48" cy="117" r="3"/><circle class="dot" cx="121" cy="97" r="3"/><circle class="dot" cx="199" cy="98" r="3"/><circle class="dot" cx="276" cy="69" r="3"/><circle class="dot" cx="354" cy="65" r="3"/><circle class="dot" cx="432" cy="52" r="3"/><circle class="dot" cx="510" cy="40" r="3"/><circle class="dot" cx="600" cy="24" r="3"/>
+              <text x="42" y="170">Mon</text><text x="116" y="170">Tue</text><text x="193" y="170">Wed</text><text x="270" y="170">Thu</text><text x="348" y="170">Fri</text><text x="427" y="170">Sat</text><text x="503" y="170">Sun</text>
+            </svg>
+          </div>
+        </article>
+        <article class="panel quick-card">
+          <div class="panel-head"><div><h2 class="panel-title">Today's occupancy</h2><p class="panel-subtitle">Your property at a glance</p></div><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 20V9l9-6 9 6v11M7 20v-7h10v7"/></svg></span></div>
+          <div class="quick-content">
+            <div class="occupancy-number"><strong>76%</strong><span>occupied tonight</span></div>
+            <div class="occupancy-track"><div class="occupancy-fill"></div></div>
+            <div class="room-stats"><div class="room-stat"><strong>19</strong><span>Occupied</span></div><div class="room-stat"><strong>6</strong><span>Available</span></div><div class="room-stat"><strong>25</strong><span>Total rooms</span></div></div>
+          </div>
+          <div class="quick-footer"><span>Arrivals today</span><strong>4 guests&nbsp; →</strong></div>
+        </article>
+      </section>
+
+      <section class="panel invoices-panel" id="invoiceSection">
+        <div class="invoice-head">
+          <div class="invoice-head-left"><h2 class="panel-title">Recent invoices</h2><span class="count-pill" id="invoiceCount">0 invoices</span></div>
+          <div class="invoice-tools">
+            <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="searchInput" type="search" placeholder="Search invoices..." aria-label="Search invoices"></label>
+            <select class="filter-select" id="statusFilter" aria-label="Filter invoices by status"><option value="all">All status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="overdue">Overdue</option></select>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Invoice</th><th>Guest</th><th>Room</th><th>Issue date</th><th>Due date</th><th>Amount</th><th>Status</th><th aria-label="Actions"></th></tr></thead>
+            <tbody id="invoiceRows"></tbody>
+          </table>
+        </div>
+        <div class="table-foot"><span>Showing <strong id="showingCount">0 invoices</strong></span><div class="pager"><button type="button" id="prevPage" aria-label="Previous page" disabled>‹</button><span id="pageLabel">1 / 1</span><button type="button" id="nextPage" aria-label="Next page" disabled>›</button></div></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="invoiceDialog">
+    <div class="modal-head"><div><h2>Create an invoice</h2><p>Add a guest stay and any extra charges.</p></div><button class="close-btn" type="button" data-close="invoiceDialog" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <form class="form" id="invoiceForm">
+      <div class="form-grid">
+        <div class="field"><label for="guestName">Guest name</label><input id="guestName" name="guestName" required maxlength="80" placeholder="e.g. Alex Morgan"></div>
+        <div class="field"><label for="guestEmail">Email address</label><input id="guestEmail" name="guestEmail" type="email" required maxlength="120" placeholder="alex@example.com"></div>
+        <div class="field"><label for="roomNumber">Room</label><select id="roomNumber" name="roomNumber"><option value="101">Room 101 · Garden</option><option value="102">Room 102 · Garden</option><option value="201">Room 201 · Deluxe</option><option value="202">Room 202 · Deluxe</option><option value="301">Room 301 · Suite</option><option value="302">Room 302 · Suite</option></select></div>
+        <div class="field"><label for="nightlyRate">Nightly rate ($)</label><input id="nightlyRate" name="nightlyRate" type="number" min="1" max="100000" step="0.01" value="185" required></div>
+        <div class="field"><label for="checkIn">Check-in</label><input id="checkIn" name="checkIn" type="date" required></div>
+        <div class="field"><label for="checkOut">Check-out</label><input id="checkOut" name="checkOut" type="date" required></div>
+        <div class="field full"><label for="extras">Additional charges ($)</label><input id="extras" name="extras" type="number" min="0" max="100000" step="0.01" value="0" placeholder="Room service, minibar, etc."></div>
+      </div>
+      <div class="estimate"><span id="estimateLabel">Stay total + 10% tax</span><strong id="estimateAmount">$0.00</strong></div>
+      <div class="form-actions"><button class="secondary-btn" type="button" data-close="invoiceDialog">Cancel</button><button class="primary-btn" type="submit">Create invoice</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog">
+    <div class="modal-head"><div><h2 id="detailTitle">Invoice details</h2><p id="detailSubtitle"></p></div><button class="close-btn" type="button" data-close="detailDialog" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="detail-body" id="detailBody"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    (() => {
+      const STORAGE_KEY = "staywell-invoices-v1";
+      const day = 86400000;
+      const dateOffset = (offset) => {
+        const date = new Date();
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + offset);
+        return date.toISOString().slice(0, 10);
+      };
+      const defaults = [
+        { id: "INV-240618", guest: "Olivia Bennett", email: "olivia.b@example.com", room: "201", issue: dateOffset(-2), due: dateOffset(5), amount: 642.40, status: "pending", checkIn: dateOffset(3), checkOut: dateOffset(6) },
+        { id: "INV-240617", guest: "Ethan Parker", email: "ethan.parker@email.com", room: "104", issue: dateOffset(-3), due: dateOffset(4), amount: 389.00, status: "paid", checkIn: dateOffset(-4), checkOut: dateOffset(-2) },
+        { id: "INV-240616", guest: "Sophia Chen", email: "s.chen@email.com", room: "302", issue: dateOffset(-5), due: dateOffset(-1), amount: 1248.50, status: "overdue", checkIn: dateOffset(-8), checkOut: dateOffset(-4) },
+        { id: "INV-240615", guest: "Noah Williams", email: "noah.w@email.com", room: "108", issue: dateOffset(-7), due: dateOffset(1), amount: 275.00, status: "pending", checkIn: dateOffset(1), checkOut: dateOffset(2) },
+        { id: "INV-240614", guest: "Amelia Foster", email: "amelia.f@email.com", room: "205", issue: dateOffset(-9), due: dateOffset(-2), amount: 817.25, status: "paid", checkIn: dateOffset(-13), checkOut: dateOffset(-10) },
+        { id: "INV-240613", guest: "Lucas Martin", email: "lucas.m@email.com", room: "110", issue: dateOffset(-11), due: dateOffset(-4), amount: 456.00, status: "overdue", checkIn: dateOffset(-15), checkOut: dateOffset(-12) },
+        { id: "INV-240612", guest: "Mia Thompson", email: "mia.t@email.com", room: "203", issue: dateOffset(-13), due: dateOffset(-6), amount: 530.75, status: "paid", checkIn: dateOffset(-18), checkOut: dateOffset(-15) },
+        { id: "INV-240611", guest: "James Rivera", email: "jrivera@email.com", room: "301", issue: dateOffset(-15), due: dateOffset(-8), amount: 1045.00, status: "pending", checkIn: dateOffset(-1), checkOut: dateOffset(3) }
+      ];
+      const money = (value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
+      const formatDate = (value) => new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      const safeLoad = () => {
+        try {
+          const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (Array.isArray(stored) && stored.every((item) => item && typeof item.id === "string" && typeof item.amount === "number")) return stored;
+        } catch (error) {
+          console.warn("Could not load saved invoices; using sample invoices.", error);
+        }
+        return defaults;
+      };
+      let invoices = safeLoad();
+      let currentPage = 1;
+      const pageSize = 6;
+      let activeInvoice = null;
+      const rows = document.getElementById("invoiceRows");
+      const searchInput = document.getElementById("searchInput");
+      const statusFilter = document.getElementById("statusFilter");
+      const toast = document.getElementById("toast");
+      let toastTimer;
+
+      const save = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(invoices));
+        } catch (error) {
+          console.error("Could not save invoices to this browser.", error);
+          showToast("Changes couldn't be saved in this browser.");
+        }
+      };
+      const showToast = (message) => {
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+      };
+      const statusText = (status) => status.charAt(0).toUpperCase() + status.slice(1);
+      const initials = (name) => name.split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
+      const persistAndRender = () => {
+        save();
+        render();
+      };
+      const getFilteredInvoices = () => {
+        const query = searchInput.value.trim().toLowerCase();
+        const filter = statusFilter.value;
+        return invoices.filter((invoice) => {
+          const matchesQuery = !query || [invoice.id, invoice.guest, invoice.email, invoice.room].some((value) => String(value).toLowerCase().includes(query));
+          return matchesQuery && (filter === "all" || invoice.status === filter);
+        }).sort((a, b) => b.issue.localeCompare(a.issue));
+      };
+      const renderTable = () => {
+        const filtered = getFilteredInvoices();
+        const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        currentPage = Math.min(currentPage, pages);
+        const shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+        rows.innerHTML = shown.map((invoice) => `
+          <tr>
+            <td><span class="invoice-id">${escapeHtml(invoice.id)}</span></td>
+            <td><div class="guest-cell"><span class="guest-avatar">${escapeHtml(initials(invoice.guest))}</span><div><div class="guest-name">${escapeHtml(invoice.guest)}</div><div class="guest-email">${escapeHtml(invoice.email)}</div></div></div></td>
+            <td>Room ${escapeHtml(invoice.room)}</td>
+            <td>${formatDate(invoice.issue)}</td><td>${formatDate(invoice.due)}</td>
+            <td class="amount">${money(invoice.amount)}</td>
+            <td><span class="status ${invoice.status}">${statusText(invoice.status)}</span></td>
+            <td><button class="row-action" type="button" aria-label="View ${escapeHtml(invoice.id)}" data-view="${escapeHtml(invoice.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4M11 8v6M8 11h6"/></svg></button></td>
+          </tr>`).join("");
+        if (shown.length === 0) rows.innerHTML = `<tr><td class="empty" colspan="8">No invoices match your search.</td></tr>`;
+        document.getElementById("invoiceCount").textContent = `${invoices.length} invoice${invoices.length === 1 ? "" : "s"}`;
+        document.getElementById("showingCount").textContent = `${filtered.length} invoice${filtered.length === 1 ? "" : "s"}`;
+        document.getElementById("pageLabel").textContent = `${currentPage} / ${pages}`;
+        document.getElementById("prevPage").disabled = currentPage <= 1;
+        document.getElementById("nextPage").disabled = currentPage >= pages;
+      };
+      const renderMetrics = () => {
+        const today = dateOffset(0);
+        const thisMonth = new Date().toISOString().slice(0, 7);
+        const monthInvoices = invoices.filter((invoice) => invoice.issue.slice(0, 7) === thisMonth);
+        const paid = invoices.filter((invoice) => invoice.status === "paid");
+        const pending = invoices.filter((invoice) => invoice.status !== "paid");
+        const overdue = invoices.filter((invoice) => invoice.status !== "paid" && invoice.due < today);
+        const monthRevenue = monthInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+        const outstanding = pending.reduce((sum, invoice) => sum + invoice.amount, 0);
+        const collected = paid.reduce((sum, invoice) => sum + invoice.amount, 0);
+        document.getElementById("revenueMetric").textContent = money(monthRevenue);
+        document.getElementById("outstandingMetric").textContent = money(outstanding);
+        document.getElementById("collectedMetric").textContent = money(collected);
+        document.getElementById("overdueMetric").textContent = overdue.length;
+        document.getElementById("pendingCaption").textContent = `${pending.length} invoice${pending.length === 1 ? "" : "s"}`;
+        document.getElementById("paidCaption").textContent = `${paid.length} invoice${paid.length === 1 ? "" : "s"}`;
+      };
+      const render = () => { renderMetrics(); renderTable(); };
+      const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+      const makeId = () => {
+        const highest = invoices.reduce((max, invoice) => Math.max(max, Number(invoice.id.replace(/\D/g, "")) || 0), 240600);
+        return `INV-${highest + 1}`;
+      };
+      const daysBetween = (start, end) => Math.round((new Date(`${end}T12:00:00`) - new Date(`${start}T12:00:00`)) / day);
+      const updateEstimate = () => {
+        const form = document.getElementById("invoiceForm");
+        const start = form.elements.checkIn.value;
+        const end = form.elements.checkOut.value;
+        const nights = start && end && daysBetween(start, end) > 0 ? daysBetween(start, end) : 0;
+        const rate = Number(form.elements.nightlyRate.value) || 0;
+        const extras = Number(form.elements.extras.value) || 0;
+        const base = nights * rate + extras;
+        document.getElementById("estimateAmount").textContent = money(base * 1.1);
+        document.getElementById("estimateLabel").textContent = `${nights} night${nights === 1 ? "" : "s"} · stay & extras + 10% tax`;
+      };
+      const openDetails = (id) => {
+        activeInvoice = invoices.find((invoice) => invoice.id === id);
+        if (!activeInvoice) return;
+        document.getElementById("detailTitle").textContent = activeInvoice.id;
+        document.getElementById("detailSubtitle").textContent = `Issued ${formatDate(activeInvoice.issue)}`;
+        document.getElementById("detailBody").innerHTML = `
+          <div class="detail-total"><span>Total due</span><strong>${money(activeInvoice.amount)}</strong></div>
+          <div class="detail-grid">
+            <div><div class="detail-label">Guest</div><div class="detail-value">${escapeHtml(activeInvoice.guest)}</div></div>
+            <div><div class="detail-label">Email</div><div class="detail-value">${escapeHtml(activeInvoice.email)}</div></div>
+            <div><div class="detail-label">Room</div><div class="detail-value">Room ${escapeHtml(activeInvoice.room)}</div></div>
+            <div><div class="detail-label">Status</div><div class="detail-value"><span class="status ${activeInvoice.status}">${statusText(activeInvoice.status)}</span></div></div>
+            <div><div class="detail-label">Check-in</div><div class="detail-value">${activeInvoice.checkIn ? formatDate(activeInvoice.checkIn) : "—"}</div></div>
+            <div><div class="detail-label">Check-out</div><div class="detail-value">${activeInvoice.checkOut ? formatDate(activeInvoice.checkOut) : "—"}</div></div>
+            <div><div class="detail-label">Due date</div><div class="detail-value">${formatDate(activeInvoice.due)}</div></div>
+          </div>
+          <div class="detail-actions">
+            <button type="button" class="secondary-btn" id="printInvoice">Print invoice</button>
+            ${activeInvoice.status === "paid" ? "" : '<button type="button" class="primary-btn" id="markPaid">Mark as paid</button>'}
+          </div>`;
+        document.getElementById("detailDialog").showModal();
+      };
+
+      const invoiceDialog = document.getElementById("invoiceDialog");
+      document.getElementById("newInvoiceButton").addEventListener("click", () => invoiceDialog.showModal());
+      document.getElementById("invoiceForm").addEventListener("input", updateEstimate);
+      document.getElementById("invoiceForm").addEventListener("change", updateEstimate);
+      document.getElementById("invoiceForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        const checkIn = String(data.get("checkIn"));
+        const checkOut = String(data.get("checkOut"));
+        const nights = daysBetween(checkIn, checkOut);
+        const rate = Number(data.get("nightlyRate"));
+        const extras = Number(data.get("extras"));
+        if (nights < 1 || nights > 365) {
+          form.elements.checkOut.setCustomValidity("Check-out must be after check-in and within one year.");
+          form.elements.checkOut.reportValidity();
+          form.elements.checkOut.setCustomValidity("");
+          return;
+        }
+        const amount = Math.round((nights * rate + extras) * 1.1 * 100) / 100;
+        const issue = dateOffset(0);
+        const dueDate = new Date(`${issue}T12:00:00`);
+        dueDate.setDate(dueDate.getDate() + 7);
+        invoices.unshift({
+          id: makeId(),
+          guest: String(data.get("guestName")).trim(),
+          email: String(data.get("guestEmail")).trim(),
+          room: String(data.get("roomNumber")),
+          issue,
+          due: dueDate.toISOString().slice(0, 10),
+          amount,
+          status: "pending",
+          checkIn,
+          checkOut
+        });
+        persistAndRender();
+        form.reset();
+        form.elements.nightlyRate.value = "185";
+        form.elements.extras.value = "0";
+        updateEstimate();
+        invoiceDialog.close();
+        showToast("Invoice created successfully.");
+      });
+      document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => document.getElementById(button.dataset.close).close()));
+      rows.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-view]");
+        if (button) openDetails(button.dataset.view);
+      });
+      document.getElementById("detailBody").addEventListener("click", (event) => {
+        if (event.target.closest("#printInvoice")) window.print();
+        if (event.target.closest("#markPaid") && activeInvoice) {
+          activeInvoice.status = "paid";
+          persistAndRender();
+          document.getElementById("detailDialog").close();
+          showToast(`${activeInvoice.id} marked as paid.`);
+        }
+      });
+      searchInput.addEventListener("input", () => { currentPage = 1; renderTable(); });
+      statusFilter.addEventListener("change", () => { currentPage = 1; renderTable(); });
+      document.getElementById("prevPage").addEventListener("click", () => { currentPage -= 1; renderTable(); });
+      document.getElementById("nextPage").addEventListener("click", () => { currentPage += 1; renderTable(); });
+      document.getElementById("invoicesNav").addEventListener("click", () => {
+        document.getElementById("invoiceSection").scrollIntoView({ behavior: "smooth", block: "start" });
+        searchInput.focus({ preventScroll: true });
+      });
+      document.getElementById("roomsNav").addEventListener("click", () => showToast("Room availability is shown in today's occupancy."));
+      document.getElementById("guestsNav").addEventListener("click", () => { document.getElementById("searchInput").focus(); showToast("Search invoices by guest name or email."); });
+      document.getElementById("helpButton").addEventListener("click", () => showToast("Contact support@staywell.example for help."));
+      document.getElementById("notificationsButton").addEventListener("click", () => showToast("You're all caught up."));
+      document.getElementById("periodSelect").addEventListener("change", (event) => showToast(`Revenue view: ${event.target.value}`));
+      document.querySelectorAll(".nav button").forEach((button) => button.addEventListener("click", () => {
+        document.querySelectorAll(".nav button").forEach((item) => { item.classList.remove("active"); item.removeAttribute("aria-current"); });
+        button.classList.add("active");
+        button.setAttribute("aria-current", "page");
+        if (button.id === "invoicesNav") document.getElementById("pageTitle").textContent = "Invoice management";
+        else if (button.id === "roomsNav") document.getElementById("pageTitle").textContent = "Rooms & stays";
+        else if (button.id === "guestsNav") document.getElementById("pageTitle").textContent = "Guest billing";
+        else document.getElementById("pageTitle").textContent = "Good morning, Jordan";
+      }));
+      document.querySelector(".nav button").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+      const today = new Date();
+      document.getElementById("todayLabel").textContent = today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      render();
+      updateEstimate();
+    })();
+  </script>
+</body>
+</html>
